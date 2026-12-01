@@ -1,0 +1,22 @@
+# qa/Justfile — Kobo device & host smoke harness
+# Always pass explicit target IP/hostname; never hard-code device addresses or secrets.
+
+set shell := ["bash", "-euo", "pipefail", "-c"]
+
+# Check local host prerequisites for Kobo QA and Paseo bridge validation.
+qa-doctor:
+    @command -v ssh >/dev/null
+    @command -v python3 >/dev/null
+    @command -v just >/dev/null
+    @echo "ok: ssh, python3, and just available"
+
+# Non-interactive stdin-safe SSH health probe (works with stock ForceCommand on port 22 and Dropbear on 2222).
+qa-connect target port="22":
+    @test -n "{{target}}"
+    @printf '%s\n' 'uname -a; df -h /mnt/onboard; cat /mnt/onboard/.kobo/version 2>/dev/null || true' | ssh -o BatchMode=yes -o ConnectTimeout=8 -p "{{port}}" "root@{{target}}"
+
+# Verify Kobo can reach the host picklist HTTP endpoint (and host responds locally).
+qa-smoke target url port="22":
+    @test -n "{{target}}" && test -n "{{url}}"
+    @curl -fsS -o /dev/null -w "host http=%{http_code}\n" "{{url}}"
+    @printf 'wget -qO- %q >/dev/null && echo "kobo_http_ok" || echo "kobo_http_fail"\n' "{{url}}" | ssh -o BatchMode=yes -o ConnectTimeout=8 -p "{{port}}" "root@{{target}}"
