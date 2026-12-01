@@ -1,0 +1,11 @@
+# Re-admit graft cards to ripgrep while keeping cache/graph out of search.
+!graft/
+graft/.cache/
+graft/.graph/
+
+/.adal/
+/.gemini/
+/.grok/
+/.kiro/
+/.windsurf/
+/.github/copilot-instructions.md

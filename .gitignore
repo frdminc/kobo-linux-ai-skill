@@ -1,0 +1,21 @@
+# graft local graph cache — regenerable via `graft build`
+/graft/
+
+# graft init per-client untracked outputs (djbclark-ade Carried 47)
+/.adal/
+/.gemini/
+/.grok/
+/.kiro/
+/.windsurf/
+/.github/copilot-instructions.md
+
+__pycache__/
+.ruff_cache/
+.pytest_cache/
+.venv/
+node_modules/
+dist/
+*.pyc
+.DS_Store
+.claude/worktrees/
+.paseo/
