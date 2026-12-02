@@ -1,4 +1,4 @@
-# qa/Justfile — Kobo device & host smoke harness
+# qa/Justfile — Kobo Firmware 6.0+ device & host smoke harness
 # Always pass explicit target IP/hostname; never hard-code device addresses or secrets.
 
 set shell := ["bash", "-euo", "pipefail", "-c"]
@@ -10,7 +10,7 @@ qa-doctor:
     @command -v just >/dev/null
     @echo "ok: ssh, python3, and just available"
 
-# Non-interactive stdin-safe SSH health probe (works with stock ForceCommand on port 22 and Dropbear on 2222).
+# Non-interactive stdin-safe stock OpenSSH probe (Firmware 6.0+ ForceCommand on port 22).
 qa-connect target port="22":
     @test -n "{{target}}"
     @printf '%s\n' 'uname -a; df -h /mnt/onboard; cat /etc/kobo-version 2>/dev/null || cat /mnt/onboard/.kobo/version 2>/dev/null || true' | ssh -o BatchMode=yes -o ConnectTimeout=8 -p "{{port}}" "root@{{target}}"

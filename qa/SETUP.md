@@ -1,15 +1,15 @@
 # Kobo Device Developer Setup & Onboarding (`qa/SETUP.md`)
 
-Self-contained guide to prepare a **Firmware `6.x` (`6.0.279225+`, e.g., Clara Colour `kobo12`)** Rakuten Kobo e-reader for software development and connect it to the host Paseo picklist server and `kobuild:nickel-qt6` SDK (with legacy `4.x` notes where different).
+Self-contained guide strictly for **Firmware `6.0+` (`6.0.279225+`, e.g., Clara Colour `kobo12`)** Rakuten Kobo e-readers. Workflows and fallbacks for deprecated `< 6.0` (`4.x` / `5.x`) firmware — `.kobo/KoboRoot.tgz`, `pgaskin/NickelMenu` Qt 5, `NickelTC`, `kobuild:nickel-qt5`, `kobopatch`, Dropbear `:2222`, and `QtWebKit` ES5 caps — are prohibited.
 
-## 0. Upgrade to `6.x`, USB Backup, & Configuration Baseline (~5 min)
+## 0. Mandatory Upgrade to `6.0.279225+`, USB Backup, & Config (~5 min)
 
 1. **Upgrade Clara Colour (`kobo12`) to Firmware `6.0.279225+`:** `More > Settings > Device information > Check for updates` (or sideload the `kobo12` `6.0+` update ZIP into `.kobo/`).
-   - **Data-loss warning:** On `5.18.270971` or `6.0.274403`, never roll back, factory reset, or **sign out** if sideloaded books vanished — upgrade directly forward to `6.0.279225+` per Kobo support guidance.
-   - **Custom bootcount rule:** On `5.x`/`6.x` direct non-Nickel custom boots, run `bootcount-ctl reset` within 4 boots or startup displays a factory-reset prompt whose tap wipes `/mnt/onboard` and userdata.
-2. Connect the Kobo to the Mac with a verified **data-capable USB-C / micro-USB cable** and tap **Connect** on the device screen.
+   - **Data-loss warning:** On `5.18.270971` or `6.0.274403`, never roll back, factory reset, or **sign out** if sideloaded books vanished — upgrade directly forward to `6.0.279225+` ([Kobo support](https://help.kobo.com/hc/en-us/articles/43753873356055-Missing-books-reading-stats-or-notes-after-Kobo-software-update)).
+   - **Custom bootcount rule:** On `6.0+` direct non-Nickel custom boots, run `bootcount-ctl reset` within 4 boots or startup displays a factory-reset prompt whose tap wipes `/mnt/onboard` and userdata.
+2. Connect the Kobo to the Mac with a verified **data-capable USB-C cable** and tap **Connect** on the device screen.
 3. Back up `.kobo` and `.adds` on `/Volumes/KOBOeReader` to a local backup directory outside this repository before changing any files (`mkdir -p ~/kobo-backups/$(date +%Y%m%d) && rsync -a /Volumes/KOBOeReader/.kobo /Volumes/KOBOeReader/.adds ~/kobo-backups/$(date +%Y%m%d)/`).
-4. Record exact build info from `More > Settings > Device information` or `/Volumes/KOBOeReader/.kobo/version` (and `/etc/kobo-version` over SSH). Legacy `4.x` (`4.45.x`–`4.46.x`) uses `KoboRoot.tgz` and official [`pgaskin/NickelMenu`](https://pgaskin.net/NickelMenu/).
+4. Confirm build `>= 6.0.279225` in `More > Settings > Device information`, `/Volumes/KOBOeReader/.kobo/version`, or `/etc/kobo-version`. Note InkBox OS and postmarketOS cannot boot on Clara Colour (`kobo12`) due to MediaTek drivers, soldered eMMC, Kaleido 3 waveforms, and verified boot — use stock `6.0+` ARMv7hf Linux.
 5. Always use Unix **LF** line endings in `.kobo/Kobo/Kobo eReader.conf` and `.adds/nm/*`, and **safely eject** (`diskutil eject /Volumes/KOBOeReader`) before unplugging.
 
 ## 1. `Kobo eReader.conf` Baseline
@@ -25,17 +25,17 @@ AutoUsbGadget=true
 ```
 
 - `ExcludeSyncFolders` stops Nickel (`>= 4.17`) from scanning `.adds/` icons/scripts into your book library.
-- Optional while plugged in on a trusted desk: `[DeveloperSettings] ForceWifiOn=true` keeps Wi-Fi awake between sleeps (watch battery drain; note MTK Kobos can freeze if suspended while charging in Nickel).
-- **Do NOT set `FullScreenBrowser=true`** — it removes the exit button and traps Nickel inside the browser until reboot. Use `Nickelite` / `NickelMenu`'s `nickel_browser:modal:<url>` instead.
-- Optional hidden diagnostics: search `devmodeon` (Annotations) in Nickel to reveal `Settings > Device information > Developer options` (`devmodeoff` hides it; note `devmodeon` opens unauthenticated telnet on `4.x` — never join untrusted Wi-Fi while active).
+- Optional while plugged in on a trusted desk: `[DeveloperSettings] ForceWifiOn=true` keeps Wi-Fi awake between sleeps (watch battery impact; note MTK Kobos can freeze if suspended while plugged into a charger in Nickel).
+- **Do NOT set `FullScreenBrowser=true`** — it removes the exit button and traps Nickel inside the browser until reboot. Use `Nickelite`'s `nickel_browser:modal:<url>` instead.
+- Optional hidden diagnostics: search `devmodeon` (Annotations) in Nickel to reveal `Settings > Device information > Developer options` (CFA modes, syslog dump; `devmodeoff` hides it).
 
-## 2. Enable Root SSH Access & Harden Keys (~5 min)
+## 2. Enable Stock Root OpenSSH (`6.0+` Port `22` Only, ~5 min)
 
-### Stock OpenSSH (`6.x` Clara Colour `kobo12` & MTK `4.x`)
+> **Prohibited:** Do not install `4.x` KOReader Dropbear SSH (`:2222`) or one-click `4.x` bundles — KOReader's built-in SSH is unsupported on `5.x`/`6.x`.
 
 1. With USB connected, create an empty file named `ssh-enabled` inside `/Volumes/KOBOeReader/.kobo/` (renaming `ssh-disabled` if present), safely eject, and reboot the Kobo.
-2. Find the Kobo's IP (`Settings > Device information > IP address`, or your router lease) and connect interactively once from the Mac to set a `root` password (`ssh root@<kobo-ip>`). Store any fleet password in **`sudo-secretspec`** (use the `secretspec` / `sudo-secretspec` skill; never commit passwords, `.env` files, or personal IPs).
-3. **Verify `6.x` version and work around `ForceCommand` + `HOME=/`:**
+2. Find the Kobo's IP (`Settings > Device information > IP address`, or your router lease) and connect interactively once from the Mac to set a `root` password (`ssh root@<kobo-ip>`). Store any fleet password in **`sudo-secretspec`** (never commit passwords, `.env` files, or personal IPs).
+3. **Verify `6.0.279225+` version and work around `ForceCommand` + `HOME=/`:**
    - `sshd_config` enforces `ForceCommand /etc/ssh/initial_ssh_setup.sh` for `root`, so `ssh root@<ip> "cmd"`, `scp`, `sftp`, and `ssh-copy-id` fail. Pipe commands over stdin instead:
      `printf 'uname -a; cat /etc/kobo-version 2>/dev/null || cat /mnt/onboard/.kobo/version\n' | ssh root@<kobo-ip>`
    - `root`'s home in `/etc/passwd` is `/`, so `AuthorizedKeysFile .ssh/authorized_keys` resolves to **`//.ssh/authorized_keys`** (NOT `/root/.ssh/authorized_keys`). Install your public key via stdin:
@@ -43,21 +43,15 @@ AutoUsbGadget=true
      PUBKEY="$(cat ~/.ssh/id_ed25519.pub)"
      printf 'mkdir -p /.ssh && chmod 700 /.ssh && printf "%%s\n" %q >> /.ssh/authorized_keys && chmod 600 /.ssh/authorized_keys && sort -u /.ssh/authorized_keys -o /.ssh/authorized_keys\n' "$PUBKEY" | ssh root@<kobo-ip>
      ```
-   - **Harden SSH to key-only authentication once `/.ssh/authorized_keys` is verified:** Community reports note firmware/mod states where `root` has an empty or cleared password; disable password logins in `/etc/ssh/sshd_config` (`PasswordAuthentication no`, `KbdInteractiveAuthentication no`), verify config and effective root settings (`sshd -t` and `sshd -T`), and reload `sshd` while keeping a test shell open. Because `6.x` OTA updates replace the full `rootfs.img`, re-run SSH hardening after firmware updates.
+   - **Harden SSH to key-only authentication once `/.ssh/authorized_keys` is verified:** Disable password logins in `/etc/ssh/sshd_config` (`PasswordAuthentication no`, `KbdInteractiveAuthentication no`), verify config and effective root settings (`sshd -t` and `sshd -T`), and reload `sshd` while keeping a test shell open. Because `6.0+` OTAs replace the full `rootfs.img`, re-run SSH hardening after every firmware update.
 
-### Legacy `4.x` KOReader Dropbear SSH (Port `2222`; unsupported on `5.x`/`6.x`)
+## 3. Install `Nickelite`, `NickelModManager`, & Paseo Modal Entry (`Kobo.tgz` Only, ~3 min)
 
-1. On `4.x`, install [KOReader](https://github.com/koreader/koreader/wiki/Installation-on-Kobo-devices) (MobileRead `t=314220` one-click ZIP; `5.x`/`6.x` uses `koreader-kobov5-*.zip` where built-in KOReader SSH is reported unsupported).
-2. Inside KOReader on `4.x`: `Tools (cog) > Network > SSH server`, configure key/port (`2222`), and enable (`sftp -P 2222` and `scp -s -P 2222`).
-
-## 3. Install `Nickelite` (`6.x`), `NickelModManager`, & Paseo Modal Entry (~3 min)
-
-1. **Install [`open-source-arena/Nickelite`](https://github.com/open-source-arena/Nickelite) on Firmware `6.x`:**
-   - Download the release ZIP + `SHA256SUMS` matching your **exact** `.kobo/version` / `/etc/kobo-version` build (e.g., `6.0.279225`), verify SHA-256 (`shasum -a 256 -c SHA256SUMS`), and copy `Kobo.tgz` (exact filename — `6.x` ignores `KoboRoot.tgz`) into `/Volumes/KOBOeReader/.kobo/Kobo.tgz`.
-   - **Critical `6.x` packaging rules:** Never unpack `Kobo.tgz` locally, never stage `.kobo/Kobo.tgz` alongside `.kobo/update.tar` (stage1 `KFMon`), and never leave backup/partial `.so` files inside `/usr/local/Kobo/imageformats/` (Qt 6 auto-loads every `.so` there; failsafe copies go one directory up in `/usr/local/Kobo/`).
-   - Safely eject and reboot. Confirm a **Nickelite** tab appears on the Home screen and opens **Nickelite Settings** (configs persist under `/mnt/onboard/.adds/nm/`).
-   - **Optional mod manager (`NickelModManager`):** Install [`nicoverbruggen/NickelModManager`](https://github.com/nicoverbruggen/NickelModManager) (`Kobo.tgz`) for **More > Manage Mods**, 3s Home boot-failure failsafe, and automatic mod restore across `6.x` `rootfs.img` OTA updates.
-   - **Legacy `4.x`:** Copy `KoboRoot.tgz` from [`pgaskin/NickelMenu`](https://github.com/pgaskin/NickelMenu/releases) into `/Volumes/KOBOeReader/.kobo/KoboRoot.tgz` instead.
+1. **Install [`open-source-arena/Nickelite`](https://github.com/open-source-arena/Nickelite) on Firmware `6.0+`:**
+   - Download the release ZIP + `SHA256SUMS` matching your **exact** `.kobo/version` / `/etc/kobo-version` build (e.g., `6.0.279225`), verify SHA-256 (`shasum -a 256 -c SHA256SUMS`), and copy `Kobo.tgz` (exact filename — `6.0+` ignores `KoboRoot.tgz`) into `/Volumes/KOBOeReader/.kobo/Kobo.tgz`.
+   - **Critical `6.0+` packaging rules:** Never unpack `Kobo.tgz` locally, never stage `.kobo/Kobo.tgz` alongside `.kobo/update.tar` (stage1 `KFMon`), and never leave backup/partial `.so` files inside `/usr/local/Kobo/imageformats/` (Qt 6 auto-loads every `.so` there; failsafe copies go one directory up in `/usr/local/Kobo/`).
+   - Safely eject and reboot. Confirm a **Nickelite** tab appears on the Home screen and opens **Nickelite Settings** (configs persist across OTAs under `/mnt/onboard/.adds/nm/`).
+   - **Optional mod manager (`NickelModManager`):** Install [`nicoverbruggen/NickelModManager`](https://github.com/nicoverbruggen/NickelModManager) (`Kobo.tgz`) for **More > Manage Mods**, 3s Home boot-failure failsafe, and automatic mod restore across `6.0+` `rootfs.img` OTAs.
 2. Expose your Mac loopback Paseo picklist service (`127.0.0.1:${PASEO_PORT}`) safely without opening an unauthenticated LAN listener — recommended: `ssh -N -R 127.0.0.1:8787:127.0.0.1:${PASEO_PORT} root@<kobo-ip>`, or Tailscale Serve / an authenticated proxy registered in `ports.yml`.
 3. Reconnect USB and create `/Volumes/KOBOeReader/.adds/nm/paseo` (LF line endings):
    ```text
@@ -66,10 +60,10 @@ AutoUsbGadget=true
    menu_item :browser :Reload          :nickel_browser:modal:http://127.0.0.1:8787/
    menu_item :browser :Quit Browser    :nickel_misc:home
    ```
-   - `modal:` preserves the close button without rebooting; `nickel_wifi:autoconnect` begins connecting asynchronously without waiting for DHCP (wait briefly and tap `Reload` if Wi-Fi was asleep).
-   - **Failsafe uninstall:** Creating an empty file `.adds/nm/uninstall` and rebooting removes `Nickelite` / `NickelMenu` cleanly while keeping `/mnt/onboard/.adds/` configs.
+   - `modal:` preserves the close button without rebooting; `nickel_wifi:autoconnect` begins connecting asynchronously without waiting for DHCP (wait briefly and tap `Reload` if Wi-Fi was asleep). Note `nickel_extras` games/sketchpad, legacy Qt 5 Bluetooth actions, and Pocket/Reading Life are unsupported/removed on Qt 6.
+   - **Failsafe uninstall:** Creating an empty file `.adds/nm/uninstall` and rebooting removes `Nickelite` cleanly while keeping `/mnt/onboard/.adds/` configs.
 
-## 4. Qt 6 Cross-Compilation SDK (`kobuild`) & Persistence on `6.x`
+## 4. Qt 6 Cross-Compilation SDK (`kobuild`), Tailscale & Persistent Linux Tooling (`6.0+`)
 
 1. **Pull `kobuild` (`Docker` / `Podman`):**
    ```sh
@@ -84,10 +78,11 @@ AutoUsbGadget=true
    file build/nickel-qt6/*.so
    # Expected: ELF 32-bit LSB shared object, ARM, EABI5
    ```
-   Study active `6.x` references: [`nicoverbruggen/kobuild`](https://github.com/nicoverbruggen/kobuild), [`open-source-arena/Nickelite`](https://github.com/open-source-arena/Nickelite), [`nicoverbruggen/NickelModManager`](https://github.com/nicoverbruggen/NickelModManager), [`nicoverbruggen/kobalt`](https://github.com/nicoverbruggen/kobalt), and `KOReader` (`koreader-kobov5`).
-3. **Tailscale, TLS CAs & `rootfs.img` persistence:**
+   Study active `6.0+` references: [`nicoverbruggen/kobuild`](https://github.com/nicoverbruggen/kobuild), [`open-source-arena/Nickelite`](https://github.com/open-source-arena/Nickelite), [`nicoverbruggen/NickelModManager`](https://github.com/nicoverbruggen/NickelModManager), [`nicoverbruggen/kobalt`](https://github.com/nicoverbruggen/kobalt), and `KOReader` (`koreader-kobov5` — exit via `Exit -> Reboot device` on `6.0.279225`).
+3. **Tailscale, TLS CAs, static userland (`KoboStuff`, `efbpad`), & `rootfs.img` persistence:**
    - Install `/etc/ssl/certs/ca-certificates.crt` (stock firmware ships **no root CA bundle**, breaking TLS in static Go/Rust tools and `tailscaled`).
-   - `/var/*` is ephemeral `tmpfs` (reset every boot), and `6.x` OTAs replace the full `rootfs.img` (wiping `/usr/local/`, `/etc/`, `/opt/`). Keep custom binaries, configs, and scripts on `/mnt/onboard/.adds/`, keep an idempotent re-provision script on host for `/etc/init.d/rcS` / CA / `sshd_config`, start daemons with `nohup setsid`, and run `sync` before rebooting.
+   - Run **`tailscale set --accept-dns=false`** so Tailscale does not overwrite Kobo's `/etc/resolv.conf`.
+   - `/var/*` is ephemeral `tmpfs` (reset every boot), and `6.0+` OTAs replace the full `rootfs.img` (wiping `/usr/local/`, `/etc/`, `/opt/`). Keep static `armv7l` binaries (extracted on host from `KoboStuff` / `efbpad` — never via `.kobo/KoboRoot.tgz`), configs, and scripts on `/mnt/onboard/.adds/`, keep an idempotent re-provision script on host for `/etc/init.d/rcS` / CA / `sshd_config`, start daemons with `nohup setsid`, and run `sync` before rebooting.
 
 ## 5. Secrets & Host Credential Names
 
@@ -105,5 +100,5 @@ just -f qa/Justfile qa-connect <kobo-host> 22
 
 **Pass criteria:**
 - `qa-doctor` reports `ssh`, `just`, and `python3` available (`exit 0`).
-- `qa-connect` outputs Linux `armv7l` kernel info (`uname -a`), `/mnt/onboard` disk status, and `/etc/kobo-version` or `.kobo/version` (`exit 0`), proving non-interactive stdin-piped command execution works end-to-end.
-- Opening **Nickelite** (or `NickelMenu` on `4.x`) -> `Paseo Picklists` renders the host URL inside Nickel's modal browser (`HTTP 200`, no blank white page, close button returns cleanly to Nickel).
+- `qa-connect` outputs Linux `armv7l` kernel info (`uname -a`), `/mnt/onboard` disk status, and `6.0.279225+` from `/etc/kobo-version` or `.kobo/version` (`exit 0`), proving non-interactive stdin-piped command execution works end-to-end.
+- Opening **Nickelite** -> `Paseo Picklists` renders the host URL inside Nickel's `6.0+` Chromium modal browser (`HTTP 200`, no blank white page, close button returns cleanly to Nickel).
