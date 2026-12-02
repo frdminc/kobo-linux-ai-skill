@@ -65,16 +65,21 @@ AutoUsbGadget=true
 
 ## 4. Qt 6 Cross-Compilation SDK (`kobuild`), Tailscale & Persistent Linux Tooling (`6.0+`)
 
-1. **Pull `kobuild` (`Docker` / `Podman`):**
+1. **Pull `kobuild` (`Docker` / `Podman`, digest-pinned after auditing provenance):**
    ```sh
-   docker pull ghcr.io/nicoverbruggen/kobuild:nickel-qt6
-   # (ghcr.io/nicoverbruggen/kobuild:qt6 is a supported compatibility alias;
-   # or build locally with: CONTAINER_ENGINE=podman ./build.sh nickel-qt6)
+   # Audit upstream provenance first, then pin an immutable @sha256:<digest>
+   # (or build locally from an audited commit: CONTAINER_ENGINE=podman ./build.sh nickel-qt6)
+   KOBUILD_IMAGE="ghcr.io/nicoverbruggen/kobuild@sha256:<audited-64-hex-digest>"
+   docker pull "$KOBUILD_IMAGE"
    ```
-2. **Test a `CMake` + `Ninja` build and verify ARM32 ELF output:**
+2. **Test a `CMake` + `Ninja` build (`:ro` source mount) and verify ARM32 ELF output:**
    ```sh
-   docker run --rm -v "$PWD:/work" -w /work ghcr.io/nicoverbruggen/kobuild:nickel-qt6 \
-     sh -c 'cmake -S . -B build/nickel-qt6 -G Ninja && cmake --build build/nickel-qt6'
+   mkdir -p build/nickel-qt6
+   docker run --rm --user "$(id -u):$(id -g)" \
+     -v "$PWD:/src:ro" \
+     -v "$PWD/build/nickel-qt6:/build" \
+     "$KOBUILD_IMAGE" \
+     sh -c 'cmake -S /src -B /build -G Ninja && cmake --build /build'
    file build/nickel-qt6/*.so
    # Expected: ELF 32-bit LSB shared object, ARM, EABI5
    ```
