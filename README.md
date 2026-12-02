@@ -24,7 +24,7 @@ Rakuten Kobo e-readers run embedded 32-bit ARMv7hf Linux (`armv7l`, BusyBox/glib
 ## Quick Start
 
 - **AI & Operator Guide:** Read [AGENTS.md](AGENTS.md) (`CLAUDE.md` symlinks to it) and [skills/kobo/SKILL.md](skills/kobo/SKILL.md).
-- **Connect & Prepare a `6.0+` Kobo:** Follow [qa/SETUP.md](qa/SETUP.md) to back up `.kobo/` and `.adds/` over USB first, upgrade pre-`6.0` devices to `6.0.279225+`, configure stock OpenSSH key-only auth on port `22`, install `Nickelite` via `.kobo/Kobo.tgz`, verify `kobuild:nickel-qt6`, and configure Tailscale (`--accept-dns=false`) and persistent `/mnt/onboard/.adds/` tooling.
+- **Connect & Prepare a `6.0+` Kobo:** Follow [qa/SETUP.md](qa/SETUP.md) to back up `.kobo/` and `.adds/` over USB first, upgrade pre-`6.0` devices to `6.0.279225+`, configure stock OpenSSH key-only auth on port `22`, install `Nickelite` via `.kobo/Kobo.tgz`, verify digest-pinned `kobuild` (`:ro` source mount), and configure Tailscale (`--accept-dns=false`) and persistent `/mnt/onboard/.adds/` tooling.
 - **Run QA & Smoke Checks:** See [qa/README.md](qa/README.md) and [qa/Justfile](qa/Justfile).
 
 ## Documentation & Layout

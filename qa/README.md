@@ -7,7 +7,7 @@ Device and human-in-the-loop (HITL) QA harness for [`frdminc/kobo-linux-ai-skill
 1. **Host-side automated checks (headless, CI/Mac):**
    - Validate server-rendered picklist HTML/CSS (`<form method="POST">`, stark `#000`/`#fff`, >=48px targets) and Chromium WebEngine interaction behavior for Firmware `6.0+`.
    - Run headless Playwright checks against e-ink viewport sizes (e.g., `1072x1448`) before touching physical hardware.
-   - For native Qt 6 `CMake` / `NickelHook` work on `6.0+`, run container builds with `kobuild:nickel-qt6` (`kobuild:qt6` alias) / desktop `kobuild:linux` (`QT_QPA_PLATFORM=offscreen ctest`).
+   - For native Qt 6 `CMake` / `NickelHook` work on `6.0+`, run container builds with provenance-audited `@sha256:` digest-pinned `kobuild` (`nickel-qt6` / desktop `linux`, `:ro` source mount; `QT_QPA_PLATFORM=offscreen ctest`).
 2. **Physical Kobo device checks (`6.0+` OpenSSH Port `22` / Modal Browser):**
    - **Not Android:** Stock Kobos have no `adb`, no Shizuku, and no Termux. Host-to-device transport is **USB mass storage** (`/Volumes/KOBOeReader` for `.kobo/Kobo.tgz` and `/mnt/onboard/.adds/` installs), **stock OpenSSH** on port `22` via stdin-piped BusyBox shell, and **HTTP / reverse SSH tunnel / Tailscale** from Kobo's `Nickelite` modal browser back to the Mac.
 
@@ -32,4 +32,4 @@ Always run heavy host build/test suites via `~/ops/site-private-djbclark/bin/bgr
 
 ## Setup
 
-See [qa/SETUP.md](SETUP.md) for complete Firmware `6.0.279225+` device preparation, `.kobo/Kobo.tgz` / `Nickelite` / `kobuild:nickel-qt6` checks, stock OpenSSH key setup, Tailscale (`--accept-dns=false`) persistence, and smoke criteria.
+See [qa/SETUP.md](SETUP.md) for complete Firmware `6.0.279225+` device preparation, `.kobo/Kobo.tgz` / `Nickelite` / digest-pinned `kobuild` checks, stock OpenSSH key setup, Tailscale (`--accept-dns=false`) persistence, and smoke criteria.

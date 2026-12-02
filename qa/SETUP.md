@@ -24,7 +24,7 @@ ExcludeSyncFolders=(\\.(?!kobo|adobe).+|([^.][^/]*/)+\\..+)
 AutoUsbGadget=true
 ```
 
-- `ExcludeSyncFolders` stops Nickel (`>= 4.17`) from scanning `.adds/` icons/scripts into your book library.
+- `ExcludeSyncFolders` stops Nickel from scanning `.adds/` icons/scripts into your book library.
 - Optional while plugged in on a trusted desk: `[DeveloperSettings] ForceWifiOn=true` keeps Wi-Fi awake between sleeps (watch battery impact; note MTK Kobos can freeze if suspended while plugged into a charger in Nickel).
 - **Do NOT set `FullScreenBrowser=true`** — it removes the exit button and traps Nickel inside the browser until reboot. Use `Nickelite`'s `nickel_browser:modal:<url>` instead.
 - Optional hidden diagnostics: search `devmodeon` (Annotations) in Nickel to reveal `Settings > Device information > Developer options` (CFA modes, syslog dump; `devmodeoff` hides it).
