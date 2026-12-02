@@ -13,7 +13,7 @@ qa-doctor:
 # Non-interactive stdin-safe SSH health probe (works with stock ForceCommand on port 22 and Dropbear on 2222).
 qa-connect target port="22":
     @test -n "{{target}}"
-    @printf '%s\n' 'uname -a; df -h /mnt/onboard; cat /mnt/onboard/.kobo/version 2>/dev/null || true' | ssh -o BatchMode=yes -o ConnectTimeout=8 -p "{{port}}" "root@{{target}}"
+    @printf '%s\n' 'uname -a; df -h /mnt/onboard; cat /etc/kobo-version 2>/dev/null || cat /mnt/onboard/.kobo/version 2>/dev/null || true' | ssh -o BatchMode=yes -o ConnectTimeout=8 -p "{{port}}" "root@{{target}}"
 
 # Verify Kobo can reach the host picklist HTTP endpoint (and host responds locally).
 qa-smoke target url port="22":
