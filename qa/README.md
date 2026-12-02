@@ -1,6 +1,6 @@
 # Kobo QA Harness (`qa/`)
 
-Device and human-in-the-loop (HITL) QA harness for `kobo`, following the `djbclark-ade` [`qa/` convention](file:///Users/djbclark/src/djbclark-ade/docs/qa-harness.md).
+Device and human-in-the-loop (HITL) QA harness for [`frdminc/kobo-linux-ai-skill`](https://github.com/frdminc/kobo-linux-ai-skill), following the `djbclark-ade` [`qa/` convention](https://github.com/djbclark/djbclark-ade/blob/master/docs/qa-harness.md).
 
 ## Scope
 

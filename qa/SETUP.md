@@ -8,7 +8,7 @@ Self-contained guide to prepare a Rakuten Kobo e-reader for software development
 2. Back up `.kobo` and `.adds` on `/Volumes/KOBOeReader` to a local backup directory outside this repository before changing any files (example: `mkdir -p ~/kobo-backups/$(date +%Y%m%d) && rsync -a /Volumes/KOBOeReader/.kobo /Volumes/KOBOeReader/.adds ~/kobo-backups/$(date +%Y%m%d)/`).
 3. Record device model and firmware version from `More > Settings > Device information`:
    - **Firmware `4.x` (`4.45.x`–`4.46.x`, Qt5 + `QtWebKit`):** Recommended target. Uses `KoboRoot.tgz` and official [pgaskin/NickelMenu](https://pgaskin.net/NickelMenu/). Decline optional `6.0` beta update prompts.
-   - **Firmware `5.x` / `6.x` (`6.0.279225+`, Qt6 + Chromium):** Uses `update.tar` and requires the Qt6 NickelMenu fork (`Kobo.tgz`, `nicoverbruggen/NickelMenu` `fork-v1.4+`) + `koreader-kobov5` builds. On `6.0.274403`, never factory reset or roll back if sideloaded books vanished — upgrade forward per Kobo support guidance.
+   - **Firmware `5.x` / `6.x` (`6.0.279225+`, Qt6 + Chromium):** Uses `update.tar` and requires the Qt6 NickelMenu fork (`Kobo.tgz`, `nicoverbruggen/NickelMenu` `fork-v1.4+`) + `koreader-kobov5` builds (note direct custom launchers must call `bootcount-ctl reset` within 4 boots or Nickel shows a factory-reset prompt whose tap wipes `/mnt/onboard` and userdata). On `5.18.270971` or `6.0.274403`, never roll back, factory reset, or sign out if sideloaded books vanished — upgrade forward to `6.0.279225+` per Kobo support guidance.
 4. Always use Unix **LF** line endings in `.kobo/Kobo/Kobo eReader.conf` and `.adds/nm/*`, and **safely eject** (`diskutil eject /Volumes/KOBOeReader`) before unplugging.
 
 ## 1. `Kobo eReader.conf` Baseline
@@ -43,23 +43,26 @@ AutoUsbGadget=true
      PUBKEY="$(cat ~/.ssh/id_ed25519.pub)"
      printf 'mkdir -p /.ssh && chmod 700 /.ssh && printf "%%s\n" %q >> /.ssh/authorized_keys && chmod 600 /.ssh/authorized_keys && sort -u /.ssh/authorized_keys -o /.ssh/authorized_keys\n' "$PUBKEY" | ssh root@<kobo-ip>
      ```
+   - **Harden SSH to key-only authentication once `/.ssh/authorized_keys` is verified:** Community reports note firmware/mod states where `root` has an empty or cleared password; disable password logins in `/etc/ssh/sshd_config` (`PasswordAuthentication no`, `KbdInteractiveAuthentication no`), verify config and effective root settings (`sshd -t` and `sshd -T`), and reload `sshd` while keeping a test shell open.
 
 ### Option B: KOReader Dropbear SSH (SFTP/SCP Channel on Port `2222`)
 
 1. Install [KOReader](https://github.com/koreader/koreader/wiki/Installation-on-Kobo-devices) (on `4.x`, the MobileRead one-click ZIP bundles `KFMon` + `NickelMenu` + `KOReader`).
-2. Inside KOReader: `Tools (cog) > Network > SSH server`, configure public key / port (`2222`), and enable. Standard `scp -P 2222` and `sftp -P 2222` work while KOReader is open (reported unsupported on `5.x`/`6.x`).
+2. Inside KOReader: `Tools (cog) > Network > SSH server`, configure public key / port (`2222`), and enable. Standard `sftp -P 2222` and `scp -s -P 2222` (forcing SFTP subsystem on modern OpenSSH clients) work while KOReader is open (reported unsupported on `5.x`/`6.x`).
 
 ## 3. Install `NickelMenu` & Paseo Modal Browser Entry
 
 1. **Firmware `4.x`:** Download `KoboRoot.tgz` from [pgaskin/NickelMenu releases](https://github.com/pgaskin/NickelMenu/releases), copy it into `/Volumes/KOBOeReader/.kobo/KoboRoot.tgz`, safely eject, and let the Kobo reboot. (Firmware `6.x` uses `Kobo.tgz` from `nicoverbruggen/NickelMenu` instead.)
-2. Reconnect USB and create `/Volumes/KOBOeReader/.adds/nm/paseo` (LF line endings):
+2. Expose your Mac loopback Paseo picklist service (`127.0.0.1:${PASEO_PORT}`) safely without exposing an unauthenticated LAN listener — recommended: `ssh -N -R 127.0.0.1:8787:127.0.0.1:${PASEO_PORT} root@<kobo-ip>`, or Tailscale Serve / an authenticated proxy registered in `ports.yml`.
+3. Reconnect USB and create `/Volumes/KOBOeReader/.adds/nm/paseo` (LF line endings):
    ```text
    menu_item :main    :Paseo Picklists :nickel_wifi:autoconnect
-     chain_success                      :nickel_browser:modal:http://<mac-tailscale-or-lan-ip>:<port>/
-   menu_item :browser :Reload          :nickel_browser:modal:http://<mac-tailscale-or-lan-ip>:<port>/
+     chain_success                      :nickel_browser:modal:http://127.0.0.1:8787/
+   menu_item :browser :Reload          :nickel_browser:modal:http://127.0.0.1:8787/
    menu_item :browser :Quit Browser    :nickel_misc:home
    ```
    - `modal:` preserves the close button on `4.23+` without rebooting.
+   - `nickel_wifi:autoconnect` begins connecting asynchronously and does not wait for DHCP before opening the modal browser; wait briefly and tap `Reload` once associated (or serve a retry landing page).
    - **Failsafe uninstall:** Creating an empty file `.adds/nm/uninstall` and rebooting removes `NickelMenu` cleanly.
 
 ## 4. Tailscale & TLS CA Bundle (Remote / Persistent Access)
