@@ -2,14 +2,14 @@
 
 Self-contained guide strictly for **Firmware `6.0+` (`6.0.279225+`, e.g., Clara Colour `kobo12`)** Rakuten Kobo e-readers. Workflows and fallbacks for deprecated `< 6.0` (`4.x` / `5.x`) firmware — `.kobo/KoboRoot.tgz`, `pgaskin/NickelMenu` Qt 5, `NickelTC`, `kobuild:nickel-qt5`, `kobopatch`, Dropbear `:2222`, and `QtWebKit` ES5 caps — are prohibited.
 
-## 0. Mandatory Upgrade to `6.0.279225+`, USB Backup, & Config (~5 min)
+## 0. USB Backup First, Then Mandatory Upgrade to `6.0.279225+` (~5 min)
 
-1. **Upgrade Clara Colour (`kobo12`) to Firmware `6.0.279225+`:** `More > Settings > Device information > Check for updates` (or sideload the `kobo12` `6.0+` update ZIP into `.kobo/`).
+1. Connect the Kobo to the Mac with a verified **data-capable USB-C cable** and tap **Connect** on the device screen.
+2. **Back up `.kobo` and `.adds` on `/Volumes/KOBOeReader` FIRST** to a local backup directory outside this repository before inspecting, changing, or upgrading any files (`mkdir -p ~/kobo-backups/$(date +%Y%m%d) && rsync -a /Volumes/KOBOeReader/.kobo /Volumes/KOBOeReader/.adds ~/kobo-backups/$(date +%Y%m%d)/`).
+3. Check the current build in `/Volumes/KOBOeReader/.kobo/version` (`More > Settings > Device information`, or `/etc/kobo-version` over SSH). Note InkBox OS and postmarketOS cannot boot on Clara Colour (`kobo12`) due to MediaTek drivers, soldered eMMC, Kaleido 3 waveforms, and verified boot — use stock `6.0+` ARMv7hf Linux.
+4. **If `< 6.0.279225`, upgrade Clara Colour (`kobo12`) forward to Firmware `6.0.279225+`:** Use `More > Settings > Device information > Check for updates` (or, while mounted over USB, extract the `kobo12` `6.0+` update ZIP contents into `/Volumes/KOBOeReader/.kobo/`, safely eject, and let it reboot/install; then reconnect and re-back up `.kobo`). Note models discontinued before `6.0` are outside the `6.0+` target policy.
    - **Data-loss warning:** On `5.18.270971` or `6.0.274403`, never roll back, factory reset, or **sign out** if sideloaded books vanished — upgrade directly forward to `6.0.279225+` ([Kobo support](https://help.kobo.com/hc/en-us/articles/43753873356055-Missing-books-reading-stats-or-notes-after-Kobo-software-update)).
    - **Custom bootcount rule:** On `6.0+` direct non-Nickel custom boots, run `bootcount-ctl reset` within 4 boots or startup displays a factory-reset prompt whose tap wipes `/mnt/onboard` and userdata.
-2. Connect the Kobo to the Mac with a verified **data-capable USB-C cable** and tap **Connect** on the device screen.
-3. Back up `.kobo` and `.adds` on `/Volumes/KOBOeReader` to a local backup directory outside this repository before changing any files (`mkdir -p ~/kobo-backups/$(date +%Y%m%d) && rsync -a /Volumes/KOBOeReader/.kobo /Volumes/KOBOeReader/.adds ~/kobo-backups/$(date +%Y%m%d)/`).
-4. Confirm build `>= 6.0.279225` in `More > Settings > Device information`, `/Volumes/KOBOeReader/.kobo/version`, or `/etc/kobo-version`. Note InkBox OS and postmarketOS cannot boot on Clara Colour (`kobo12`) due to MediaTek drivers, soldered eMMC, Kaleido 3 waveforms, and verified boot — use stock `6.0+` ARMv7hf Linux.
 5. Always use Unix **LF** line endings in `.kobo/Kobo/Kobo eReader.conf` and `.adds/nm/*`, and **safely eject** (`diskutil eject /Volumes/KOBOeReader`) before unplugging.
 
 ## 1. `Kobo eReader.conf` Baseline
@@ -82,7 +82,7 @@ AutoUsbGadget=true
 3. **Tailscale, TLS CAs, static userland (`KoboStuff`, `efbpad`), & `rootfs.img` persistence:**
    - Install `/etc/ssl/certs/ca-certificates.crt` (stock firmware ships **no root CA bundle**, breaking TLS in static Go/Rust tools and `tailscaled`).
    - Run **`tailscale set --accept-dns=false`** so Tailscale does not overwrite Kobo's `/etc/resolv.conf`.
-   - `/var/*` is ephemeral `tmpfs` (reset every boot), and `6.0+` OTAs replace the full `rootfs.img` (wiping `/usr/local/`, `/etc/`, `/opt/`). Keep static `armv7l` binaries (extracted on host from `KoboStuff` / `efbpad` — never via `.kobo/KoboRoot.tgz`), configs, and scripts on `/mnt/onboard/.adds/`, keep an idempotent re-provision script on host for `/etc/init.d/rcS` / CA / `sshd_config`, start daemons with `nohup setsid`, and run `sync` before rebooting.
+   - Understand all three storage tiers: `/var/*` is ephemeral `tmpfs` (reset every boot; bind `/var/run/tailscale/tailscaled.sock` here), FAT32 `/mnt/onboard/.adds/` persists across OTAs without Unix sockets or execute mode bits, and ext4 rootfs (`/usr/local/`, `/etc/`, `/opt/`, `/.ssh/`) is wiped on every `6.0+` full-`rootfs.img` OTA. Keep static `armv7l` binaries (extracted on host from `KoboStuff` / `efbpad` — never via `.kobo/KoboRoot.tgz`), configs, public key backups, and scripts on `/mnt/onboard/.adds/`, copy executables to `/opt/bin/` with `chmod 755` for execution, back up `/opt/tailscale/tailscaled.state` to `/mnt/onboard/.adds/tailscale/tailscaled.state.bak` after auth (otherwise Tailscale node state/auth is lost after every OTA), keep an idempotent re-provision script to restore `/.ssh/authorized_keys` alongside `sshd_config`, `/etc/ssl/certs/ca-certificates.crt`, `/etc/init.d/rcS`, and `tailscaled.state` (avoiding SSH lockout when password auth is disabled), start daemons with `nohup setsid`, and run `sync` before rebooting.
 
 ## 5. Secrets & Host Credential Names
 
